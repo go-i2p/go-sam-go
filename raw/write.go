@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-i2p/i2pkeys"
 
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // SetTimeout sets the timeout for raw datagram operations.

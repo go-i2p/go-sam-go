@@ -3,8 +3,8 @@ package common
 import (
 	"strings"
 
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // validateAndCleanOptions validates signature type options and resolves conflicts.

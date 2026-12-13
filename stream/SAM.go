@@ -3,8 +3,8 @@ package stream
 import (
 	"github.com/go-i2p/go-sam-go/common"
 	"github.com/go-i2p/i2pkeys"
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // SAM wraps common.SAM to provide stream-specific functionality and convenience methods.

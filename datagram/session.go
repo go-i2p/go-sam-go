@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-i2p/go-sam-go/common"
 	"github.com/go-i2p/i2pkeys"
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // NewDatagramSession creates a new datagram session for UDP-like I2P messaging using SAMv3 UDP forwarding.

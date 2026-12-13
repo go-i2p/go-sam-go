@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // Option is a SAMEmit Option

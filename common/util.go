@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 
 	rand "github.com/go-i2p/crypto/rand"
 )

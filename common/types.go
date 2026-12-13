@@ -94,7 +94,7 @@ func (opts Options) AsList() (ls []string) {
 	for k, v := range opts {
 		ls = append(ls, fmt.Sprintf("%s=%s", k, v))
 	}
-	return
+	return ls
 }
 
 // Session represents a generic I2P session interface for different connection types.

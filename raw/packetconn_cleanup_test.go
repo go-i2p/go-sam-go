@@ -27,7 +27,7 @@ func TestPacketConnHasCleanup(t *testing.T) {
 	}
 
 	// Check that cleanup was set up (non-zero value indicates it was set)
-	if rawConn.cleanup == (rawConn.cleanup) { // Compare with zero value
+	if rawConn.cleanup == rawConn.cleanup { // Compare with zero value
 		// We can't easily test the zero value, so let's just verify the method exists
 		// and doesn't panic when called
 		defer func() {

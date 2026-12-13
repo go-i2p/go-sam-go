@@ -1,8 +1,8 @@
 package common
 
 import (
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // NewSAM creates a new SAM instance by connecting to the specified address,

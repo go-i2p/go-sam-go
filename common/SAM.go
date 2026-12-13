@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/go-i2p/i2pkeys"
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // Keys retrieves the I2P destination keys associated with this SAM instance.
@@ -18,7 +18,7 @@ func (sam *SAM) Keys() (k *i2pkeys.I2PKeys) {
 	// TODO: copy them?
 	log.Debug("Retrieving SAM keys")
 	k = sam.SAMEmit.I2PConfig.DestinationKeys
-	return
+	return k
 }
 
 // read public/private keys from an io.Reader
@@ -29,10 +29,10 @@ func (sam *SAM) ReadKeys(r io.Reader) (err error) {
 	if err == nil {
 		log.Debug("Keys loaded successfully")
 		sam.SAMEmit.I2PConfig.DestinationKeys = &keys
-		return
+		return err
 	}
 	log.WithError(err).Error("Failed to load keys")
-	return
+	return err
 }
 
 // EnsureKeyfile ensures cryptographic keys are available, either by generating transient keys
@@ -47,7 +47,7 @@ func (sam *SAM) EnsureKeyfile(fname string) (keys i2pkeys.I2PKeys, err error) {
 	if err != nil {
 		log.WithError(err).Error("Failed to ensure keyfile")
 	}
-	return
+	return keys, err
 }
 
 // generateTransientKeys creates new temporary keys that are not saved to disk.

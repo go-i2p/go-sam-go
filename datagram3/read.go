@@ -6,8 +6,8 @@ import (
 
 	"github.com/go-i2p/common/base64"
 
-	"github.com/samber/oops"
 	"github.com/go-i2p/logger"
+	"github.com/samber/oops"
 )
 
 // readDatagramFromUDP reads a forwarded datagram3 message from the UDP connection.
