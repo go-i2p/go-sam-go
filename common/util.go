@@ -34,17 +34,55 @@ func IgnorePortError(err error) error {
 func SplitHostPort(hostport string) (string, string, error) {
 	host, port, err := net.SplitHostPort(hostport)
 	if err != nil {
-		if IgnorePortError(err) == nil {
-			log.WithField("host", hostport).Debug("Using full string as host, port set to 0")
-			host = hostport
-			port = "0"
+		// Only tolerate the "missing port in address" case; any other parse
+		// error (e.g. "too many colons") is a genuinely malformed address and
+		// must be surfaced to the caller rather than silently swallowed.
+		if IgnorePortError(err) != nil {
+			log.WithField("host", hostport).WithError(err).Debug("Failed to parse host:port")
+			return host, port, err
 		}
+		log.WithField("host", hostport).Debug("Using full string as host, port set to 0")
+		host = hostport
+		port = "0"
 	}
 	log.WithFields(logger.Fields{
 		"host": host,
 		"port": port,
 	}).Debug("Split host and port")
 	return host, port, nil
+}
+
+// ReadSAMLine reads a single newline-terminated line from a SAM connection.
+//
+// SAM responses are line-oriented, but a single net.Conn.Read may return only a
+// portion of a line (TCP is a byte stream). Reading once and treating a short
+// read as a complete message therefore risks parsing a truncated response. This
+// helper accumulates bytes until the terminating '\n' (or EOF/error), returning
+// the line including its trailing newline when present.
+//
+// It reads one byte at a time so it never consumes bytes beyond the newline.
+// This is important for the STREAM ACCEPT flow, where raw stream data follows
+// the destination line on the same socket.
+func ReadSAMLine(conn net.Conn) (string, error) {
+	var line []byte
+	var buf [1]byte
+	for {
+		n, err := conn.Read(buf[:])
+		if n > 0 {
+			if buf[0] == '\n' {
+				line = append(line, '\n')
+				return string(line), nil
+			}
+			line = append(line, buf[0])
+		}
+		if err != nil {
+			// On EOF after some data, return what we have; otherwise propagate.
+			if len(line) > 0 {
+				return string(line), nil
+			}
+			return "", err
+		}
+	}
 }
 
 // ExtractPairString extracts the value from a key=value pair in a space-separated string.

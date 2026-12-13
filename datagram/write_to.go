@@ -35,11 +35,14 @@ func (ds *DatagramSession) WriteTo(p []byte, addr net.Addr) (n int, err error) {
 		"data_size":   len(p),
 	}).Debug("WriteTo: sending datagram")
 
-	switch addr := addr.(type) {
+	var dest i2pkeys.I2PAddr
+	switch a := addr.(type) {
 	case *i2pkeys.I2PAddr:
-		// Valid I2P address type, proceed to send datagram
+		// Valid I2P address type (pointer), dereference it.
+		dest = *a
 	case i2pkeys.I2PAddr:
-		// Valid I2P address type, proceed to send datagram
+		// Valid I2P address type (value).
+		dest = a
 	default:
 		log.WithFields(logger.Fields{
 			"session_id": ds.ID(),
@@ -54,7 +57,7 @@ func (ds *DatagramSession) WriteTo(p []byte, addr net.Addr) (n int, err error) {
 		}
 	}
 
-	err = ds.SendDatagram(p, addr.(i2pkeys.I2PAddr))
+	err = ds.SendDatagram(p, dest)
 	if err != nil {
 		log.WithFields(logger.Fields{
 			"session_id":  ds.ID(),

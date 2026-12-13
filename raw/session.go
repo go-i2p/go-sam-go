@@ -228,6 +228,12 @@ func (s *RawSession) PacketConn() net.PacketConn {
 		writer:  s.NewWriter(),
 	}
 
+	// Start the reader loop so ReadFrom/Read actually receive datagrams,
+	// matching the Dial()/Listen() paths.
+	if conn.reader != nil {
+		go conn.reader.receiveLoop()
+	}
+
 	// Set up cleanup to prevent resource leaks if Close() is not called
 	conn.addCleanup()
 

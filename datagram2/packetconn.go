@@ -5,7 +5,6 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/go-i2p/i2pkeys"
 	"github.com/samber/oops"
 )
 
@@ -154,7 +153,15 @@ func (c *Datagram2Conn) SetWriteDeadline(t time.Time) error {
 // but provides compatibility with the net.Conn interface.
 func (c *Datagram2Conn) Read(b []byte) (n int, err error) {
 	n, addr, err := c.ReadFrom(b)
-	c.remoteAddr = addr.(*i2pkeys.I2PAddr)
+	if err != nil {
+		return n, err
+	}
+	// ReadFrom returns a *Datagram2Addr; extract the underlying I2P address so
+	// subsequent Write calls can target the last sender.
+	if dgAddr, ok := addr.(*Datagram2Addr); ok {
+		i2pAddr := dgAddr.addr
+		c.remoteAddr = &i2pAddr
+	}
 	return n, err
 }
 

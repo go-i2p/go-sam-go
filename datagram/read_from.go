@@ -48,5 +48,5 @@ func (ds *DatagramSession) ReadFrom(p []byte) (n int, addr net.Addr, err error) 
 		"truncated":     truncated,
 	}).Debug("ReadFrom: datagram received successfully")
 
-	return len(dg.Data), dg.Source, nil
+	return bytesToCopy, dg.Source, nil
 }

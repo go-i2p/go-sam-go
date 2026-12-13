@@ -146,9 +146,15 @@ func (c *RawConn) SetWriteDeadline(t time.Time) error {
 func (c *RawConn) Read(b []byte) (n int, err error) {
 	// Perform the ReadFrom operation
 	n, addr, err := c.ReadFrom(b)
-	// Update the remote address if one was received
+	// Update the remote address if one was received (guarded by c.mu to avoid
+	// racing with RemoteAddr()/Write()).
 	if addr != nil {
-		c.remoteAddr = &addr.(*RawAddr).addr
+		if rawAddr, ok := addr.(*RawAddr); ok {
+			c.mu.Lock()
+			a := rawAddr.addr
+			c.remoteAddr = &a
+			c.mu.Unlock()
+		}
 	}
 	return n, err
 }
@@ -159,6 +165,8 @@ func (c *RawConn) Read(b []byte) (n int, err error) {
 // Example usage: addr := conn.RemoteAddr()
 func (c *RawConn) RemoteAddr() net.Addr {
 	// Return the remote address if one has been set
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if c.remoteAddr != nil {
 		return &RawAddr{addr: *c.remoteAddr}
 	}
@@ -170,13 +178,18 @@ func (c *RawConn) RemoteAddr() net.Addr {
 // and provides compatibility with net.Conn interface expectations.
 // Example usage: n, err := conn.Write(data)
 func (c *RawConn) Write(b []byte) (n int, err error) {
-	// Check if a remote address has been set
-	if c.remoteAddr == nil {
+	// Snapshot the remote address under the read lock, then release it before
+	// calling WriteTo (which acquires the lock itself).
+	c.mu.RLock()
+	remote := c.remoteAddr
+	c.mu.RUnlock()
+
+	if remote == nil {
 		return 0, oops.Errorf("no remote address set, use WriteTo or Read first")
 	}
 
 	// Use the stored remote address for writing
-	addr := &RawAddr{addr: *c.remoteAddr}
+	addr := &RawAddr{addr: *remote}
 	return c.WriteTo(b, addr)
 }
 
