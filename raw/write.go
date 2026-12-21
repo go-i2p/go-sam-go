@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-i2p/common/base64"
 
+	"github.com/go-i2p/go-sam-go/common"
 	"github.com/go-i2p/i2pkeys"
 
 	"github.com/go-i2p/logger"
@@ -58,15 +59,14 @@ func (w *RawWriter) SendDatagram(data []byte, dest i2pkeys.I2PAddr) error {
 		return oops.Errorf("failed to send raw datagram: %w", err)
 	}
 
-	// Read the response from the SAM bridge to determine send status
-	buf := make([]byte, 1024)
-	n, err := w.session.Read(buf)
+	// Read the response from the SAM bridge to determine send status. Read a
+	// full newline-terminated line so a response split across TCP segments is
+	// not parsed as truncated.
+	response, err := common.ReadSAMLine(w.session)
 	if err != nil {
 		logger.WithError(err).Error("Failed to read send response")
 		return oops.Errorf("failed to read send response: %w", err)
 	}
-
-	response := string(buf[:n])
 	logger.WithField("response", response).Debug("Received send response")
 
 	// Parse the response to check for errors and handle failure conditions

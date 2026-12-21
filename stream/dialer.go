@@ -267,13 +267,11 @@ func (d *StreamDialer) sendStreamConnectCommand(sam *common.SAM, addr i2pkeys.I2
 
 // readStreamConnectResponse reads and logs the response from the SAM bridge.
 func (d *StreamDialer) readStreamConnectResponse(sam *common.SAM) (string, error) {
-	buf := make([]byte, 4096)
-	n, err := sam.Read(buf)
+	response, err := common.ReadSAMLine(sam)
 	if err != nil {
 		return "", oops.Errorf("failed to read STREAM CONNECT response: %w", err)
 	}
 
-	response := string(buf[:n])
 	log.WithFields(logger.Fields{
 		"session_id": d.session.ID(),
 		"response":   response,

@@ -35,14 +35,11 @@ func sendHelloAndValidate(conn net.Conn, s *SAM) error {
 		return oops.Errorf("failed to send hello message: %w", err)
 	}
 
-	buf := make([]byte, 256)
-	n, err := conn.Read(buf)
+	response, err := ReadSAMLine(conn)
 	if err != nil {
 		log.WithError(err).Error("Failed to read SAM HELLO response")
 		return oops.Errorf("failed to read SAM response: %w", err)
 	}
-
-	response := string(buf[:n])
 	log.WithField("response", response).Debug("Received SAM HELLO response")
 
 	switch {

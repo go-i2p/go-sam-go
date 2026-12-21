@@ -78,6 +78,10 @@ func (l *StreamListener) Close() error {
 		l.cancel()
 	}
 
+	// Unblock any pending read in the accept loop by closing the dedicated
+	// per-accept socket (it is not the session's shared connection).
+	l.closeAcceptConn()
+
 	// Unregister this listener from the session
 	l.session.unregisterListener(l)
 
@@ -115,6 +119,10 @@ func (l *StreamListener) closeWithoutUnregister() error {
 		l.cancel()
 	}
 
+	// Unblock any pending read in the accept loop by closing the dedicated
+	// per-accept socket.
+	l.closeAcceptConn()
+
 	// Remove the cleanup to prevent it from running on an already closed listener
 	var zero runtime.Cleanup
 	if l.cleanup != zero {
@@ -124,6 +132,21 @@ func (l *StreamListener) closeWithoutUnregister() error {
 
 	logger.Debug("Successfully closed StreamListener without unregister")
 	return nil
+}
+
+// closeAcceptConn closes the dedicated SAM socket currently in use by the accept
+// loop (if any). This unblocks a pending read in readDestinationLine so the
+// accept goroutine can observe the close signal and exit, preventing a
+// goroutine and socket leak.
+func (l *StreamListener) closeAcceptConn() {
+	l.mu.Lock()
+	conn := l.acceptConn
+	l.acceptConn = nil
+	l.mu.Unlock()
+
+	if conn != nil {
+		conn.Close()
+	}
 }
 
 // Addr returns the listener's network address.
@@ -228,9 +251,22 @@ func (l *StreamListener) acceptConnection() (*StreamConn, error) {
 		return nil, err
 	}
 
-	// Set up cleanup - always close socket on error
+	// Track the in-flight socket so Close() can close it and unblock the
+	// pending read in readDestinationLine.
+	l.mu.Lock()
+	l.acceptConn = sam
+	l.mu.Unlock()
+
+	// Set up cleanup - always close socket on error, and clear the tracked
+	// reference once the handshake finishes (the socket either becomes the
+	// accepted StreamConn or is discarded).
 	var streamConn *StreamConn
 	defer func() {
+		l.mu.Lock()
+		if l.acceptConn == sam {
+			l.acceptConn = nil
+		}
+		l.mu.Unlock()
 		if streamConn == nil {
 			sam.Close()
 		}
@@ -308,13 +344,10 @@ func (l *StreamListener) sendStreamAcceptCommand(sam *common.SAM, logger *logger
 
 // parseStreamStatusResponse reads and parses the STREAM STATUS RESULT=OK response.
 func (l *StreamListener) parseStreamStatusResponse(sam *common.SAM, logger *logger.Entry) error {
-	statusBuf := make([]byte, 4096)
-	n, err := sam.Read(statusBuf)
+	statusResponse, err := common.ReadSAMLine(sam)
 	if err != nil {
 		return oops.Errorf("failed to read STREAM STATUS: %w", err)
 	}
-
-	statusResponse := string(statusBuf[:n])
 	logger.WithField("response", statusResponse).Debug("Received STREAM STATUS")
 
 	// Parse STREAM STATUS RESULT=...
@@ -346,15 +379,12 @@ func (l *StreamListener) parseStreamStatusResponse(sam *common.SAM, logger *logg
 func (l *StreamListener) readDestinationLine(sam *common.SAM, logger *logger.Entry) (string, error) {
 	logger.Debug("Waiting for destination line from SAM bridge")
 
-	destBuf := make([]byte, 4096)
-	n, err := sam.Read(destBuf)
+	destLine, err := common.ReadSAMLine(sam)
 	if err != nil {
 		logger.WithError(err).Error("Failed to read destination line")
 		return "", oops.Errorf("failed to read destination: %w", err)
 	}
-
-	destLine := string(destBuf[:n])
-	logger.WithField("destLine", destLine).WithField("bytes_read", n).Debug("Received destination line")
+	logger.WithField("destLine", destLine).Debug("Received destination line")
 
 	// Parse destination line
 	// Format: "$destination FROM_PORT=nnn TO_PORT=nnn\n" (SAM 3.2+)

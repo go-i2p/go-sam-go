@@ -43,6 +43,10 @@ type StreamListener struct {
 	mu         sync.RWMutex
 	cleanup    runtime.Cleanup
 	sentinel   *struct{} // separate allocation so AddCleanup ptr is not within arg
+	// acceptConn tracks the dedicated SAM socket currently blocked in the
+	// accept handshake, so Close() can close it and unblock the read. Guarded
+	// by mu.
+	acceptConn *common.SAM
 }
 
 // StreamConn implements net.Conn for I2P streaming connections.
