@@ -111,7 +111,7 @@ func (f *I2PConfig) LeaseSetSettings() (string, string, string) {
 // FromPort returns the FROM_PORT configuration string for SAM bridges >= 3.1
 // Returns an empty string if SAM version < 3.1 or if fromport is "0"
 func (f *I2PConfig) FromPort() string {
-	minv, _ := strconv.Atoi(DEFAULT_SAM_MIN)
+	minv := parseSAMVersion(DEFAULT_SAM_MIN)
 	// Check SAM version compatibility
 	if f.samMax() < minv {
 		log.Debug("SAM version < 3.1, FromPort not applicable")
@@ -131,7 +131,7 @@ func (f *I2PConfig) FromPort() string {
 // ToPort returns the TO_PORT configuration string for SAM bridges >= 3.1
 // Returns an empty string if SAM version < 3.1 or if toport is "0"
 func (f *I2PConfig) ToPort() string {
-	minv, _ := strconv.Atoi(DEFAULT_SAM_MIN)
+	minv := parseSAMVersion(DEFAULT_SAM_MIN)
 	// Check SAM version compatibility
 	if f.samMax() < minv {
 		log.Debug("SAM version < 3.1, ToPort not applicable")
@@ -162,19 +162,35 @@ func (f *I2PConfig) SessionStyle() string {
 	return " STYLE=STREAM "
 }
 
-// samMax returns the maximum SAM version supported as a float64
-// If parsing fails, returns default value 3.1
-func (f *I2PConfig) samMax() int {
-	// Parse SAM max version to integer
-	i, err := strconv.Atoi(f.MaxSAM())
+// parseSAMVersion parses a SAM version string such as "3.3" into a
+// comparable integer. The minor version is scaled by 100, so "3.1" becomes
+// 310 and "3.3" becomes 330. If parsing fails, it logs a warning and falls
+// back to DEFAULT_SAM_MIN.
+func parseSAMVersion(version string) int {
+	v, err := strconv.ParseFloat(version, 64)
 	if err != nil {
-		log.WithError(err).Warn("Failed to parse SamMax, using default 3.1")
-		i, _ = strconv.Atoi(DEFAULT_SAM_MIN)
-		return i
+		log.WithError(err).WithField("version", version).
+			Warn("Failed to parse SAM version, using default")
+		v, err = strconv.ParseFloat(DEFAULT_SAM_MIN, 64)
+		if err != nil {
+			// DEFAULT_SAM_MIN is a compile-time constant; this is unreachable
+			// unless the constant itself is malformed.
+			log.WithError(err).Error("Invalid DEFAULT_SAM_MIN constant")
+			return 0
+		}
 	}
+	return int(v * 100)
+}
+
+// samMax returns the maximum SAM version supported as a comparable integer
+// (minor version scaled by 100, e.g. "3.3" -> 330).
+// If parsing fails, falls back to DEFAULT_SAM_MIN.
+func (f *I2PConfig) samMax() int {
+	// Parse SAM max version (e.g. "3.3") to a comparable integer
+	i := parseSAMVersion(f.MaxSAM())
 
 	// Log the parsed version and return
-	log.WithField("samMax", i).Debug("SAM max version parsed")
+	log.WithField("samMax", f.MaxSAM()).Debug("SAM max version parsed")
 	return i
 }
 
@@ -218,7 +234,7 @@ func (f *I2PConfig) DestinationKey() string {
 // SignatureType returns the SIGNATURE_TYPE configuration string for SAM bridges >= 3.1
 // Returns empty string if SAM version < 3.1 or if no signature type is set
 func (f *I2PConfig) SignatureType() string {
-	minv, _ := strconv.Atoi(DEFAULT_SAM_MIN)
+	minv := parseSAMVersion(DEFAULT_SAM_MIN)
 	// Check SAM version compatibility
 	if f.samMax() < minv {
 		log.Debug("SAM version < 3.1, SignatureType not applicable")

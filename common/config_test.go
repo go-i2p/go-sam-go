@@ -200,3 +200,61 @@ func TestTunnelConfigNoDuplicates(t *testing.T) {
 	}
 	t.Logf("Tunnel configuration parameters: %v", params)
 }
+
+func TestParseSAMVersion(t *testing.T) {
+	tests := []struct {
+		name    string
+		version string
+		want    int
+	}{
+		{"DefaultMin", DEFAULT_SAM_MIN, 310},
+		{"DefaultMax", DEFAULT_SAM_MAX, 330},
+		{"SimpleMinor", "3.0", 300},
+		{"TwoDigitMinor", "3.10", 310},
+		{"InvalidFallsBackToDefault", "not-a-version", 310},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := parseSAMVersion(tt.version); got != tt.want {
+				t.Errorf("parseSAMVersion(%q) = %d, want %d", tt.version, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSamMax_ParsesFloatVersion(t *testing.T) {
+	f := &I2PConfig{SamMax: "3.3"}
+	if got := f.samMax(); got != 330 {
+		t.Errorf("samMax() with SamMax=3.3 = %d, want 330", got)
+	}
+
+	f = &I2PConfig{} // empty -> default "3.3"
+	if got := f.samMax(); got != 330 {
+		t.Errorf("samMax() with default SamMax = %d, want 330", got)
+	}
+
+	f = &I2PConfig{SamMax: "garbage"} // invalid -> falls back to DEFAULT_SAM_MIN
+	if got := f.samMax(); got != 310 {
+		t.Errorf("samMax() with invalid SamMax = %d, want 310", got)
+	}
+}
+
+func TestVersionGatedOptions_EmittedForDefaultVersion(t *testing.T) {
+	// FROM_PORT/TO_PORT/SIGNATURE_TYPE are gated on SAM >= 3.1 and must be
+	// emitted for the default SAM version (3.3). Previously strconv.Atoi
+	// failed on "3.3", silently disabling these options.
+	f := &I2PConfig{
+		Fromport: "1234",
+		Toport:   "5678",
+		SigType:  "SIG_EDDSA_SHA512_ED25519",
+	}
+	if got := f.FromPort(); !strings.Contains(got, "FROM_PORT=1234") {
+		t.Errorf("FromPort() = %q, want it to contain FROM_PORT=1234", got)
+	}
+	if got := f.ToPort(); !strings.Contains(got, "TO_PORT=5678") {
+		t.Errorf("ToPort() = %q, want it to contain TO_PORT=5678", got)
+	}
+	if got := f.SignatureType(); !strings.Contains(got, "SIGNATURE_TYPE=SIG_EDDSA_SHA512_ED25519") {
+		t.Errorf("SignatureType() = %q, want it to contain SIGNATURE_TYPE=SIG_EDDSA_SHA512_ED25519", got)
+	}
+}
