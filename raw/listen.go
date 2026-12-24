@@ -9,11 +9,15 @@ import (
 // and starts the accept loop in a background goroutine to handle incoming datagrams.
 // Example usage: listener, err := session.Listen()
 func (s *RawSession) Listen() (*RawListener, error) {
+	// Check if the session is already closed before creating listener.
+	// The lock is released before calling s.NewReader(), which acquires
+	// s.mu itself; holding the read lock across that call would nest
+	// RLock on the same RWMutex and deadlock if a writer (e.g. Close)
+	// is waiting in between.
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	// Check if the session is already closed before creating listener
-	if s.closed {
+	closed := s.closed
+	s.mu.RUnlock()
+	if closed {
 		return nil, oops.Errorf("session is closed")
 	}
 
