@@ -6,7 +6,6 @@ import (
 	"net"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/go-i2p/go-sam-go/common"
 	"github.com/go-i2p/i2pkeys"
@@ -124,17 +123,25 @@ func (l *StreamListener) closeWithoutUnregister() error {
 
 	l.closed = true
 
-	// Set a read deadline to unblock any pending reads
-	l.session.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-
 	close(l.closeChan)
 	if l.cancel != nil {
 		l.cancel()
 	}
 
 	// Unblock any pending read in the accept loop by closing the dedicated
-	// per-accept socket.
-	l.closeAcceptConn()
+	// per-accept socket. Note: we must release the lock before calling
+	// closeAcceptConn to avoid deadlock, since closeAcceptConn also acquires
+	// l.mu.
+	conn := l.acceptConn
+	l.acceptConn = nil
+	l.mu.Unlock()
+
+	if conn != nil {
+		conn.Close()
+	}
+
+	// Re-acquire the lock for the remaining cleanup operations.
+	l.mu.Lock()
 
 	// Remove the cleanup to prevent it from running on an already closed listener
 	var zero runtime.Cleanup
