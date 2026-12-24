@@ -3,6 +3,7 @@ package common
 import (
 	"net"
 	"strings"
+	"time"
 
 	"github.com/samber/oops"
 )
@@ -13,7 +14,7 @@ import (
 func connectToSAM(address string) (net.Conn, error) {
 	log.WithField("address", address).Debug("Connecting to SAM bridge")
 
-	conn, err := net.Dial("tcp", address)
+	conn, err := net.DialTimeout("tcp", address, 5*time.Second)
 	if err != nil {
 		log.WithField("address", address).WithError(err).Error("Failed to connect to SAM bridge")
 		return nil, oops.Errorf("failed to connect to SAM bridge at %s: %w", address, err)

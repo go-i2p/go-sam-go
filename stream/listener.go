@@ -63,9 +63,9 @@ func (l *StreamListener) AcceptStream() (*StreamConn, error) {
 // Example usage: defer listener.Close()
 func (l *StreamListener) Close() error {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 
 	if l.closed {
+		l.mu.Unlock()
 		return nil
 	}
 
@@ -80,7 +80,18 @@ func (l *StreamListener) Close() error {
 
 	// Unblock any pending read in the accept loop by closing the dedicated
 	// per-accept socket (it is not the session's shared connection).
-	l.closeAcceptConn()
+	// Note: we must release the lock before calling closeAcceptConn to avoid deadlock,
+	// since closeAcceptConn also acquires l.mu.
+	conn := l.acceptConn
+	l.acceptConn = nil
+	l.mu.Unlock()
+
+	if conn != nil {
+		conn.Close()
+	}
+
+	// Re-acquire lock for remaining operations
+	l.mu.Lock()
 
 	// Unregister this listener from the session
 	l.session.unregisterListener(l)
@@ -91,6 +102,8 @@ func (l *StreamListener) Close() error {
 		l.cleanup.Stop()
 		l.cleanup = zero
 	}
+
+	l.mu.Unlock()
 
 	logger.Debug("Successfully closed StreamListener")
 	return nil
