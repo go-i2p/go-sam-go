@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/go-i2p/i2pkeys"
 )
 
 func TestDatagramSession_Dial(t *testing.T) {
@@ -43,10 +45,18 @@ func TestDatagramSession_Dial(t *testing.T) {
 	}
 	defer dialerSession.Close()
 
-	// Test dial
-	dest, err := dialerSession.sam.Lookup(listener.Addr().String())
-	if err != nil {
-		t.Fatalf("Failed to lookup listener address: %v", err)
+	// Test dial - retry lookup until the listener address resolves on the I2P network
+	var dest i2pkeys.I2PAddr
+	lookupDeadline := time.Now().Add(2 * time.Minute)
+	for {
+		dest, err = dialerSession.sam.Lookup(listener.Addr().String())
+		if err == nil {
+			break
+		}
+		if time.Now().After(lookupDeadline) {
+			t.Fatalf("Failed to lookup listener address after 2 minutes: %v", err)
+		}
+		time.Sleep(2 * time.Second)
 	}
 	conn, err := dialerSession.Dial(dest.Base64())
 	if err != nil {
@@ -97,13 +107,21 @@ func TestDatagramSession_DialContext(t *testing.T) {
 	}
 	defer dialerSession.Close()
 
-	// Test dial with context
+	// Test dial with context - retry lookup until the listener address resolves on the I2P network
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	addr, err := dialerSession.sam.Lookup(listener.Addr().String())
-	if err != nil {
-		t.Fatalf("Failed to lookup listener address: %v", err)
+	var addr i2pkeys.I2PAddr
+	lookupDeadline := time.Now().Add(2 * time.Minute)
+	for {
+		addr, err = dialerSession.sam.Lookup(listener.Addr().String())
+		if err == nil {
+			break
+		}
+		if time.Now().After(lookupDeadline) {
+			t.Fatalf("Failed to lookup listener address after 2 minutes: %v", err)
+		}
+		time.Sleep(2 * time.Second)
 	}
 
 	conn, err := dialerSession.DialContext(ctx, addr.Base64())
