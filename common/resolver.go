@@ -39,6 +39,22 @@ func NewFullSAMResolver(address string) (*SAMResolver, error) {
 	return &s, nil
 }
 
+// forLookup returns a resolver on a connection of its own, and a function that
+// closes it. Lookups on the connection of a session would mix up their replies
+// when there are several at once, and one that fails would end the session.
+// NAME=ME asks for the destination of that session, so it stays there.
+func (sam *SAMResolver) forLookup(name string) (*SAMResolver, func(), error) {
+	if name == "ME" {
+		return sam, func() {}, nil
+	}
+	config := &sam.SAMEmit.I2PConfig
+	conn, err := NewSAMWithAuth(config.Sam(), config.User, config.Password)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &conn.SAMResolver, func() { _ = conn.Close() }, nil
+}
+
 // Performs a lookup, probably this order: 1) routers known addresses, cached
 // addresses, 3) by asking peers in the I2P network.
 func (sam *SAMResolver) Resolve(name string) (i2pkeys.I2PAddr, error) {
@@ -46,6 +62,13 @@ func (sam *SAMResolver) Resolve(name string) (i2pkeys.I2PAddr, error) {
 
 	// Trim away the port, if it appears
 	name = strings.Split(name, ":")[0]
+
+	sam, done, err := sam.forLookup(name)
+	if err != nil {
+		log.WithField("name", name).WithError(err).Error("Failed to connect for the lookup")
+		return i2pkeys.I2PAddr(""), err
+	}
+	defer done()
 
 	log.WithField("name", name).Debug("Sending lookup request")
 
@@ -126,6 +149,12 @@ func (sam *SAMResolver) ResolveWithOptions(name string, options bool) (i2pkeys.I
 
 	// Trim away the port, if it appears
 	name = strings.Split(name, ":")[0]
+
+	sam, done, err := sam.forLookup(name)
+	if err != nil {
+		return i2pkeys.I2PAddr(""), nil, err
+	}
+	defer done()
 
 	if err := sam.sendLookupRequest(name, options); err != nil {
 		return i2pkeys.I2PAddr(""), nil, err
