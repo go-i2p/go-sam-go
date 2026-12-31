@@ -1,12 +1,12 @@
 module github.com/go-i2p/go-sam-go
 
-go 1.26.3
+go 1.26.8
 
 require (
-	github.com/go-i2p/common v0.1.60000-0.20260701134558-e5f5cf65a7f5
-	github.com/go-i2p/crypto v0.1.60000-0.20260701135847-3ade996b68a0
+	github.com/go-i2p/common v0.1.70002-0.20261229061004-4ad63105f5d8
+	github.com/go-i2p/crypto v0.1.70002-0.20261118201949-96ca77ddd35f
 	github.com/go-i2p/i2pkeys v0.33.92
-	github.com/go-i2p/logger v0.1.60000-0.20260701134448-2648c3b0e040
+	github.com/go-i2p/logger v0.1.70002-0.20261228165033-39d2d370badd
 	github.com/samber/oops v1.23.1
 )
 
